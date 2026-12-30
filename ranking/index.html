@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161c">
+<title>Ranking</title>
+<style>
+  :root { --bg: #14161c; --panel: #1d2029; --panel2: #262a35; --line: #333846; --text: #e9ecf2; --dim: #9aa1b2; --acc: #7fb2ff; --cell: 76px; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { padding: 0 0 calc(var(--poolH, 150px) + 20px); -webkit-tap-highlight-color: transparent; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; cursor: pointer; white-space: nowrap; }
+  button:hover { border-color: #4a5164; } button.primary { background: var(--acc); color: #0c1424; border-color: var(--acc); font-weight: 600; }
+  button.danger { color: #ff8f8f; }
+  header { position: sticky; top: 0; z-index: 20; background: rgba(20,22,28,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 1100px; margin: 0 auto; }
+  #title { flex: 1 1 180px; min-width: 0; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 6px 8px; font-size: 20px; font-weight: 700; }
+  #title:focus { border-color: var(--line); outline: none; background: var(--panel); }
+  #lists { max-width: 170px; background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 8px; }
+  main { max-width: 1100px; margin: 12px auto 0; padding: 0 12px; }
+  .board { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
+  .row { display: flex; min-height: calc(var(--cell) + 8px); border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .label { flex: 0 0 84px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px; font-weight: 800; font-size: 22px; color: #1a1a1a; cursor: pointer; word-break: break-word; user-select: none; }
+  .label.small { font-size: 14px; }
+  .drop { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; align-content: flex-start; min-height: calc(var(--cell) + 8px); }
+  .drop.over { background: rgba(127,178,255,.08); }
+  .item { width: var(--cell); height: var(--cell); border-radius: 7px; overflow: hidden; background: var(--panel2); position: relative; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; flex: 0 0 auto; }
+  .item img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; -webkit-user-drag: none; }
+  .item.text { display: flex; align-items: center; justify-content: center; padding: 5px; text-align: center; font-size: 12px; font-weight: 600; line-height: 1.15; background: #2f3544; border: 1px solid #434a5c; overflow-wrap: anywhere; }
+  .item.text span { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+  .item.placeholder { opacity: .25; outline: 2px dashed var(--acc); }
+  .ghost { position: fixed; z-index: 100; pointer-events: none; transform: translate(-50%, -50%) scale(1.08); box-shadow: 0 10px 30px rgba(0,0,0,.55); opacity: .95; cursor: grabbing; }
+  #poolWrap { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; background: rgba(23,25,32,.97); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  #poolHead { display: flex; align-items: center; gap: 8px; max-width: 1100px; margin: 0 auto; padding: 6px 12px 0; color: var(--dim); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+  #poolHead .grow { flex: 1; }
+  #poolHead button { padding: 3px 9px; font-size: 12px; letter-spacing: 0; text-transform: none; }
+  #pool { max-width: 1100px; margin: 0 auto; max-height: 34vh; min-height: calc(var(--cell) + 12px); overflow-y: auto; border-radius: 0; }
+  #pool.collapsed { display: none; }
+  .empty { color: var(--dim); font-size: 13px; padding: 14px 8px; pointer-events: none; }
+  #trash { position: fixed; top: 12px; left: 50%; transform: translateX(-50%) translateY(-90px); z-index: 90; padding: 14px 26px; border-radius: 14px; background: #3a1c22; border: 2px dashed #ff7a7a; color: #ffb0b0; font-weight: 700; transition: transform .15s; }
+  #trash.show { transform: translateX(-50%) translateY(max(0px, env(safe-area-inset-top))); }
+  #trash.over { background: #6b2430; color: #fff; }
+  .modalBg { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; width: min(520px, 100%); max-height: 90vh; overflow: auto; padding: 16px; }
+  .modal h3 { margin: 0 0 12px; font-size: 17px; }
+  .modal .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
+  .modal textarea, .modal input[type=text] { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 10px; }
+  .modal textarea { min-height: 120px; resize: vertical; }
+  .hint { color: var(--dim); font-size: 13px; margin: 6px 0 0; }
+  .preview img { max-width: 100%; max-height: 60vh; display: block; margin: 0 auto; border-radius: 9px; }
+  .preview .txt { font-size: 20px; font-weight: 600; text-align: center; padding: 20px; background: var(--bg); border-radius: 9px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .trow { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+  .trow input[type=text] { flex: 1; padding: 7px 9px; }
+  .trow input[type=color] { width: 38px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; }
+  .trow button { padding: 6px 9px; }
+  .menu { position: fixed; z-index: 150; background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 6px; display: flex; flex-direction: column; min-width: 190px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .menu button { border: 0; background: none; text-align: left; padding: 10px 12px; } .menu button:hover { background: var(--panel2); }
+  #toast { position: fixed; left: 50%; bottom: calc(var(--poolH, 150px) + 16px); transform: translateX(-50%); z-index: 300; background: #2b3142; border: 1px solid var(--line); padding: 9px 16px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+  #dropHint { position: fixed; inset: 0; z-index: 250; display: none; align-items: center; justify-content: center; background: rgba(20,40,80,.6); font-size: 24px; font-weight: 700; border: 4px dashed var(--acc); }
+  @media (max-width: 600px) { :root { --cell: 62px; } .label { flex-basis: 58px; font-size: 18px; } .label.small { font-size: 11px; } #title { font-size: 17px; } header button { padding: 7px 9px; font-size: 14px; } header .bar { gap: 6px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <input id="title" value="My ranking" aria-label="List title" maxlength="60">
+    <select id="lists" aria-label="Lists"></select>
+  </div>
+  <div class="bar" style="margin-top:8px">
+    <button class="primary" id="addPhotos">+ Photos</button>
+    <button id="addText">+ Text</button>
+    <button id="editScale">Scale</button>
+    <button id="exportImg">Save image</button>
+    <button id="more">⋯</button>
+  </div>
+</header>
+
+<main><div class="board" id="board"></div></main>
+
+<div id="poolWrap">
+  <div id="poolHead"><span>Unranked</span><span id="poolCount"></span><span class="grow"></span><button id="poolToggle">Hide</button></div>
+  <div class="drop" id="pool" data-tier="pool"></div>
+</div>
+<div id="trash">🗑 Drop here to delete</div>
+<div id="toast"></div>
+<div id="dropHint">Drop images to add them</div>
+<input type="file" id="fileIn" accept="image/*" multiple hidden>
+
+<script>
+// ---------------------------------------------------------------- constants
+const MAX_TIERS = 12;
+const COLORS = ["#ff7f7f", "#ffbf7f", "#ffdf7f", "#ffff7f", "#bfff7f", "#7fff7f", "#7fffdf", "#7fdfff", "#7fbfff", "#9f9fff", "#df9fff", "#cfcfcf"];
+const PRESETS = [
+  { name: "S → E", labels: ["S", "A", "B", "C", "D", "E"] },
+  { name: "S → F", labels: ["S", "A", "B", "C", "D", "E", "F"] },
+  { name: "6 → 1", labels: ["6", "5", "4", "3", "2", "1"] },
+  { name: "10 → 1", labels: ["10", "9", "8", "7", "6", "5", "4", "3", "2", "1"] },
+  { name: "12 → 1", labels: ["12", "11", "10", "9", "8", "7", "6", "5", "4", "3", "2", "1"] },
+  { name: "1 → 10 (top list)", labels: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"] } ];
+const IMG_MAX = 420;   // stored images are scaled down to this size (longest side) to keep storage small
+
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---------------------------------------------------------------- storage (IndexedDB, so many photos fit)
+const DB = { db: null,
+  open() { return new Promise((res, rej) => { const r = indexedDB.open("ranking", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => { this.db = r.result; res(); }; r.onerror = () => rej(r.error); }); },
+  get(k) { return new Promise((res, rej) => { const r = this.db.transaction("kv").objectStore("kv").get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  set(k, v) { return new Promise((res, rej) => { const t = this.db.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); } };
+
+// ---------------------------------------------------------------- state
+// lists: [{ id, title, tiers: [{ id, label, color, items: [itemId] }], pool: [itemId], items: { id: { type: "img"|"text", src, text } } }]
+let S = { lists: [], current: null };
+const L = () => S.lists.find(l => l.id === S.current);
+function newList(title = "My ranking", labels = PRESETS[0].labels) {
+  return { id: uid(), title, tiers: labels.map((label, i) => ({ id: uid(), label, color: COLORS[i % COLORS.length], items: [] })), pool: [], items: {} };
+}
+let saveTimer = 0;
+function save() { clearTimeout(saveTimer); saveTimer = setTimeout(async () => { try { await DB.set("state", S); } catch (e) { toast("Could not save: " + (e && e.message || e)); } }, 250); }
+
+// ---------------------------------------------------------------- rendering
+function itemEl(id) {
+  const it = L().items[id], el = document.createElement("div"); el.className = "item" + (it.type === "text" ? " text" : ""); el.dataset.id = id;
+  el.innerHTML = it.type === "img" ? `<img src="${it.src}" alt="">` : `<span>${esc(it.text)}</span>`; return el;
+}
+function render() {
+  const l = L(); $("title").value = l.title;
+  $("lists").innerHTML = S.lists.map(x => `<option value="${x.id}" ${x.id === l.id ? "selected" : ""}>${esc(x.title || "Untitled")}</option>`).join("") + `<option value="__new">+ New list</option>`;
+  const board = $("board"); board.innerHTML = "";
+  for (const t of l.tiers) {
+    const row = document.createElement("div"); row.className = "row";
+    const lab = document.createElement("div"); lab.className = "label" + (t.label.length > 3 ? " small" : ""); lab.style.background = t.color; lab.textContent = t.label; lab.onclick = () => openScale();
+    const drop = document.createElement("div"); drop.className = "drop"; drop.dataset.tier = t.id;
+    for (const id of t.items) drop.appendChild(itemEl(id));
+    row.append(lab, drop); board.appendChild(row);
+  }
+  const pool = $("pool"); pool.innerHTML = "";
+  for (const id of l.pool) pool.appendChild(itemEl(id));
+  if (!l.pool.length) pool.innerHTML = `<div class="empty">${Object.keys(l.items).length ? "Everything is ranked." : "Add photos or text with the buttons at the top, then drag them into the rows."}</div>`;
+  $("poolCount").textContent = l.pool.length ? `· ${l.pool.length}` : "";
+  poolSize();
+}
+function poolSize() { requestAnimationFrame(() => document.body.style.setProperty("--poolH", $("poolWrap").offsetHeight + "px")); }
+// read the order of all items back from the page after a drag
+function syncFromDom() {
+  const l = L(), ids = c => [...c.querySelectorAll(".item")].map(e => e.dataset.id);
+  for (const d of document.querySelectorAll("#board .drop")) { const t = l.tiers.find(t => t.id === d.dataset.tier); if (t) t.items = ids(d); }
+  l.pool = ids($("pool"));
+}
+
+// ---------------------------------------------------------------- adding items
+async function shrinkImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("not an image")); i.src = url; });
+    const k = Math.min(1, IMG_MAX / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+    const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(img, 0, 0, w, h);
+    return file.type === "image/png" || file.type === "image/gif" || file.type === "image/webp" ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", .86);
+  } finally { URL.revokeObjectURL(url); }
+}
+async function addFiles(files) {
+  const l = L(); let ok = 0, bad = 0;
+  for (const f of files) { if (f.type && !f.type.startsWith("image/")) { bad++; continue; }
+    try { const src = await shrinkImage(f), id = uid(); l.items[id] = { type: "img", src }; l.pool.push(id); ok++; } catch (_) { bad++; } }
+  render(); save(); if (ok) toast(`Added ${ok} image${ok === 1 ? "" : "s"}`); if (bad) toast(`${bad} file${bad === 1 ? "" : "s"} could not be read`);
+}
+function addTexts(lines) { const l = L(); for (const t of lines) { const id = uid(); l.items[id] = { type: "text", text: t }; l.pool.push(id); } render(); save(); }
+
+$("addPhotos").onclick = () => $("fileIn").click();
+$("fileIn").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) addFiles(f); };
+$("addText").onclick = () => modal(`<h3>Add text</h3><textarea id="txtIn" placeholder="One item per line"></textarea><p class="hint">Every line becomes its own item.</p>
+  <div class="actions"><button data-close>Cancel</button><button class="primary" id="txtOk">Add</button></div>`, m => {
+  const ta = m.querySelector("#txtIn"); setTimeout(() => ta.focus(), 50);
+  m.querySelector("#txtOk").onclick = () => { const lines = ta.value.split("\n").map(s => s.trim()).filter(Boolean); if (lines.length) addTexts(lines); closeModal(); }; });
+// paste images or text, and drop image files onto the page (computer)
+document.addEventListener("paste", e => { if (e.target.closest("input, textarea")) return; const files = [...(e.clipboardData && e.clipboardData.files || [])];
+  if (files.length) { e.preventDefault(); addFiles(files); return; } const t = e.clipboardData && e.clipboardData.getData("text"); if (t && t.trim()) { e.preventDefault(); addTexts(t.split("\n").map(s => s.trim()).filter(Boolean)); } });
+let dragDepth = 0;
+document.addEventListener("dragenter", e => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { dragDepth++; $("dropHint").style.display = "flex"; } });
+document.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; $("dropHint").style.display = "none"; } });
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { e.preventDefault(); dragDepth = 0; $("dropHint").style.display = "none"; const f = [...(e.dataTransfer && e.dataTransfer.files || [])]; if (f.length) addFiles(f); });
+
+// ---------------------------------------------------------------- dragging items (mouse and touch)
+let drag = null;
+document.addEventListener("pointerdown", e => {
+  const el = e.target.closest(".item"); if (!el || e.button > 0 || drag) return;
+  drag = { el, id: el.dataset.id, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pid: e.pointerId, moving: false };
+  try { el.setPointerCapture(e.pointerId); } catch (_) {}
+});
+document.addEventListener("pointermove", e => {
+  if (!drag || e.pointerId !== drag.pid) return; drag.x = e.clientX; drag.y = e.clientY;
+  if (!drag.moving) { if (Math.hypot(drag.x - drag.x0, drag.y - drag.y0) < 6) return; startDrag(); }
+  e.preventDefault(); moveGhost(); placeAt(drag.x, drag.y);
+}, { passive: false });
+document.addEventListener("pointerup", e => { if (!drag || e.pointerId !== drag.pid) return; const d = drag; drag = null; if (d.moving) endDrag(d); else openItem(d.id); });
+document.addEventListener("pointercancel", e => { if (drag && e.pointerId === drag.pid) { const d = drag; drag = null; if (d.moving) endDrag(d, true); } });
+
+function startDrag() {
+  drag.moving = true; const r = drag.el.getBoundingClientRect();
+  drag.ghost = drag.el.cloneNode(true); drag.ghost.classList.add("ghost"); drag.ghost.style.width = r.width + "px"; drag.ghost.style.height = r.height + "px"; document.body.appendChild(drag.ghost);
+  drag.el.classList.add("placeholder"); $("trash").classList.add("show"); drag.from = drag.el.parentNode; drag.next = drag.el.nextSibling;
+  const emp = $("pool").querySelector(".empty"); if (emp) emp.remove();
+  autoScroll();
+}
+function moveGhost() { drag.ghost.style.left = drag.x + "px"; drag.ghost.style.top = drag.y + "px"; }
+// move the placeholder to where the item would land
+function placeAt(x, y) {
+  const under = document.elementFromPoint(x, y), trash = $("trash");
+  const overTrash = !!(under && under.closest("#trash")); trash.classList.toggle("over", overTrash); drag.overTrash = overTrash;
+  for (const d of document.querySelectorAll(".drop.over")) d.classList.remove("over");
+  if (overTrash || !under) return;
+  let drop = under.closest(".drop");
+  if (!drop) { const row = under.closest(".row"); if (row) drop = row.querySelector(".drop"); }
+  if (!drop) return; drop.classList.add("over");
+  const kids = [...drop.querySelectorAll(".item")].filter(k => k !== drag.el); let before = null;
+  for (const k of kids) { const r = k.getBoundingClientRect(); if (y < r.top) { before = k; break; } if (y <= r.bottom && x < r.left + r.width / 2) { before = k; break; } }
+  if (before) { if (drag.el.nextSibling !== before || drag.el.parentNode !== drop) drop.insertBefore(drag.el, before); }
+  else if (drag.el.parentNode !== drop || drag.el !== drop.lastElementChild) drop.appendChild(drag.el);
+}
+// scroll the page (or the unranked strip) while dragging near an edge
+function autoScroll() {
+  if (!drag || !drag.moving) return;
+  const edge = 70, hdr = document.querySelector("header").offsetHeight, poolTop = $("poolWrap").getBoundingClientRect().top;
+  if (drag.y < hdr + edge) window.scrollBy(0, -Math.ceil((hdr + edge - drag.y) / 5));
+  else if (drag.y > poolTop - edge && drag.y < poolTop) window.scrollBy(0, Math.ceil((drag.y - (poolTop - edge)) / 5));
+  else if (drag.y > poolTop) { const p = $("pool"), r = p.getBoundingClientRect(); if (drag.y < r.top + 30) p.scrollTop -= 6; else if (drag.y > r.bottom - 30) p.scrollTop += 6; }
+  placeAt(drag.x, drag.y); requestAnimationFrame(autoScroll);
+}
+function endDrag(d, cancel) {
+  d.ghost.remove(); d.el.classList.remove("placeholder"); $("trash").classList.remove("show", "over");
+  for (const x of document.querySelectorAll(".drop.over")) x.classList.remove("over");
+  if (cancel) { d.from.insertBefore(d.el, d.next && d.next.parentNode === d.from ? d.next : null); render(); return; }
+  if (d.overTrash) { d.el.remove(); syncFromDom(); delete L().items[d.id]; render(); save(); toast("Deleted"); return; }
+  syncFromDom(); render(); save();
+}
+
+// ---------------------------------------------------------------- tapping an item: big view, edit, delete
+function openItem(id) {
+  const l = L(), it = l.items[id]; if (!it) return;
+  modal(`<div class="preview">${it.type === "img" ? `<img src="${it.src}" alt="">` : `<div class="txt">${esc(it.text)}</div>`}</div>
+    ${it.type === "text" ? `<p class="hint">Edit text</p><input type="text" id="edTxt" value="${esc(it.text)}">` : ""}
+    <div class="actions"><button class="danger" id="itDel">Delete</button><button id="itPool">Move to unranked</button><button class="primary" data-close>Done</button></div>`, m => {
+    const ed = m.querySelector("#edTxt"); if (ed) ed.oninput = () => { it.text = ed.value; save(); };
+    m.querySelector("#itDel").onclick = () => { removeId(id); delete l.items[id]; closeModal(); render(); save(); toast("Deleted"); };
+    m.querySelector("#itPool").onclick = () => { removeId(id); l.pool.push(id); closeModal(); render(); save(); };
+  }, () => render());
+}
+function removeId(id) { const l = L(); for (const t of l.tiers) t.items = t.items.filter(x => x !== id); l.pool = l.pool.filter(x => x !== id); }
+
+// ---------------------------------------------------------------- the scale (rows) editor
+function openScale() {
+  const l = L(); let rows = l.tiers.map(t => ({ ...t }));
+  modal(`<h3>Scale</h3><div class="presets">${PRESETS.map((p, i) => `<button data-p="${i}">${p.name}</button>`).join("")}</div>
+    <div id="tRows"></div><div class="actions" style="justify-content:space-between"><button id="tAdd">+ Add place</button><span><button data-close>Cancel</button> <button class="primary" id="tOk">Apply</button></span></div>
+    <p class="hint">Up to ${MAX_TIERS} places. Items in a place you remove go back to “Unranked”.</p>`, m => {
+    const box = m.querySelector("#tRows");
+    const draw = () => { box.innerHTML = rows.map((r, i) => `<div class="trow" data-i="${i}"><input type="color" value="${r.color}" data-k="color"><input type="text" value="${esc(r.label)}" data-k="label" maxlength="24">
+      <button data-a="up" ${i ? "" : "disabled"}>↑</button><button data-a="down" ${i < rows.length - 1 ? "" : "disabled"}>↓</button><button data-a="del" class="danger" ${rows.length > 1 ? "" : "disabled"}>✕</button></div>`).join("");
+      m.querySelector("#tAdd").disabled = rows.length >= MAX_TIERS; };
+    draw();
+    box.oninput = e => { const i = +e.target.closest(".trow").dataset.i; rows[i][e.target.dataset.k] = e.target.value; };
+    box.onclick = e => { const b = e.target.closest("button"); if (!b) return; const i = +b.closest(".trow").dataset.i;
+      if (b.dataset.a === "up") [rows[i - 1], rows[i]] = [rows[i], rows[i - 1]];
+      if (b.dataset.a === "down") [rows[i + 1], rows[i]] = [rows[i], rows[i + 1]];
+      if (b.dataset.a === "del") rows.splice(i, 1); draw(); };
+    m.querySelector("#tAdd").onclick = () => { if (rows.length < MAX_TIERS) rows.push({ id: uid(), label: String(rows.length + 1), color: COLORS[rows.length % COLORS.length], items: [] }); draw(); };
+    // a preset keeps the items row by row (top row stays top row); extra rows' items go back to unranked
+    m.querySelector(".presets").onclick = e => { const b = e.target.closest("button"); if (!b) return; const p = PRESETS[+b.dataset.p];
+      rows = p.labels.map((label, i) => ({ id: rows[i] ? rows[i].id : uid(), label, color: COLORS[i % COLORS.length], items: rows[i] ? rows[i].items : [] })); draw(); };
+    m.querySelector("#tOk").onclick = () => {
+      const keep = new Set(rows.map(r => r.id));
+      for (const t of l.tiers) if (!keep.has(t.id)) l.pool.push(...t.items);
+      l.tiers = rows.map(r => ({ id: r.id, label: r.label.trim() || "?", color: r.color, items: (l.tiers.find(t => t.id === r.id) || r).items }));
+      closeModal(); render(); save(); };
+  });
+}
+
+// ---------------------------------------------------------------- lists, title, more menu
+$("title").oninput = () => { L().title = $("title").value; save(); const o = $("lists").querySelector(`option[value="${S.current}"]`); if (o) o.textContent = $("title").value || "Untitled"; };
+$("lists").onchange = () => { const v = $("lists").value; if (v === "__new") { const l = newList("New ranking"); S.lists.push(l); S.current = l.id; } else S.current = v; render(); save(); window.scrollTo(0, 0); };
+$("more").onclick = e => {
+  const r = e.target.getBoundingClientRect(), m = document.createElement("div"); m.className = "menu";
+  m.style.top = r.bottom + 6 + "px"; m.style.left = Math.max(8, Math.min(innerWidth - 210, r.left)) + "px";
+  m.innerHTML = `<button data-a="reset">Move everything to unranked</button><button data-a="dup">Duplicate this list</button><button data-a="del" class="danger">Delete this list</button>`;
+  const close = () => { m.remove(); document.removeEventListener("pointerdown", out, true); };
+  const out = ev => { if (!m.contains(ev.target)) close(); };
+  m.onclick = ev => { const a = ev.target.dataset.a; if (!a) return; close(); const l = L();
+    if (a === "reset") { for (const t of l.tiers) { l.pool.push(...t.items); t.items = []; } render(); save(); }
+    if (a === "dup") { const c = JSON.parse(JSON.stringify(l)); c.id = uid(); c.title = (l.title || "Untitled") + " (copy)"; S.lists.push(c); S.current = c.id; render(); save(); toast("List duplicated"); }
+    if (a === "del") modal(`<h3>Delete “${esc(l.title || "Untitled")}”?</h3><p class="hint">The list and all its items are deleted. This cannot be undone.</p><div class="actions"><button data-close>Cancel</button><button class="primary" id="delOk" style="background:#ff7a7a;border-color:#ff7a7a">Delete</button></div>`, mm => {
+      mm.querySelector("#delOk").onclick = () => { S.lists = S.lists.filter(x => x.id !== l.id); if (!S.lists.length) S.lists.push(newList()); S.current = S.lists[0].id; closeModal(); render(); save(); }; }); };
+  document.body.appendChild(m); setTimeout(() => document.addEventListener("pointerdown", out, true));
+};
+$("editScale").onclick = () => openScale();
+$("poolToggle").onclick = () => { const p = $("pool"), c = p.classList.toggle("collapsed"); $("poolToggle").textContent = c ? "Show" : "Hide"; poolSize(); };
+addEventListener("resize", poolSize);
+
+// ---------------------------------------------------------------- save the ranking as a picture
+async function exportImage() {
+  const l = L(), W = 1200, LAB = 140, CELL = 110, GAP = 6, PAD = 6, perRow = Math.floor((W - LAB - PAD) / (CELL + GAP));
+  const load = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+  const imgs = {}; for (const t of l.tiers) for (const id of t.items) if (l.items[id].type === "img") imgs[id] = await load(l.items[id].src);
+  const heights = l.tiers.map(t => Math.max(1, Math.ceil(t.items.length / perRow)) * (CELL + GAP) + PAD), TOP = 70;
+  const c = document.createElement("canvas"); c.width = W; c.height = TOP + heights.reduce((a, b) => a + b, 0) + 2; const g = c.getContext("2d");
+  g.fillStyle = "#14161c"; g.fillRect(0, 0, W, c.height); g.fillStyle = "#e9ecf2"; g.font = "bold 34px system-ui, sans-serif"; g.textBaseline = "middle"; g.fillText(l.title || "Ranking", 16, TOP / 2);
+  let y = TOP;
+  l.tiers.forEach((t, ti) => { const h = heights[ti];
+    g.fillStyle = "#1d2029"; g.fillRect(0, y, W, h); g.fillStyle = t.color; g.fillRect(0, y, LAB, h);
+    g.fillStyle = "#1a1a1a"; g.textAlign = "center"; g.font = `800 ${t.label.length > 3 ? 22 : 44}px system-ui, sans-serif`; g.fillText(t.label, LAB / 2, y + h / 2, LAB - 12); g.textAlign = "left";
+    t.items.forEach((id, k) => { const x = LAB + PAD + (k % perRow) * (CELL + GAP), yy = y + PAD + Math.floor(k / perRow) * (CELL + GAP), it = l.items[id];
+      g.save(); g.beginPath(); g.roundRect ? g.roundRect(x, yy, CELL, CELL, 8) : g.rect(x, yy, CELL, CELL); g.clip();
+      if (it.type === "img" && imgs[id]) { const im = imgs[id], s = Math.max(CELL / im.width, CELL / im.height), w = im.width * s, hh = im.height * s; g.drawImage(im, x + (CELL - w) / 2, yy + (CELL - hh) / 2, w, hh); }
+      else { g.fillStyle = "#2f3544"; g.fillRect(x, yy, CELL, CELL); g.fillStyle = "#e9ecf2"; g.font = "600 15px system-ui, sans-serif"; g.textAlign = "center"; wrapText(g, it.text || "", x + CELL / 2, yy + CELL / 2, CELL - 12, 18); g.textAlign = "left"; }
+      g.restore(); });
+    y += h; g.fillStyle = "#333846"; g.fillRect(0, y, W, 2); });
+  const blob = await new Promise(res => c.toBlob(res, "image/png")), name = (l.title || "ranking").replace(/[^\w\- ]+/g, "").trim() || "ranking";
+  const file = new File([blob], name + ".png", { type: "image/png" });
+  if (navigator.canShare && navigator.canShare({ files: [file] }) && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) { try { await navigator.share({ files: [file], title: l.title }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function wrapText(g, text, cx, cy, maxW, lh) {
+  const words = text.split(/\s+/), lines = []; let cur = "";
+  for (const w of words) { const t = cur ? cur + " " + w : w; if (g.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
+  if (cur) lines.push(cur); const show = lines.slice(0, 5); show.forEach((ln, i) => g.fillText(ln, cx, cy + (i - (show.length - 1) / 2) * lh, maxW));
+}
+$("exportImg").onclick = () => exportImage().catch(e => toast("Could not make the image: " + e.message));
+
+// ---------------------------------------------------------------- small helpers: modal and toast
+let modalClose = null;
+function modal(html, setup, onClose) {
+  closeModal(); const bg = document.createElement("div"); bg.className = "modalBg"; bg.innerHTML = `<div class="modal">${html}</div>`;
+  bg.addEventListener("click", e => { if (e.target === bg || e.target.closest("[data-close]")) closeModal(); });
+  document.body.appendChild(bg); modalClose = () => { bg.remove(); if (onClose) onClose(); }; if (setup) setup(bg.querySelector(".modal"));
+}
+function closeModal() { if (modalClose) { const f = modalClose; modalClose = null; f(); } }
+addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+let toastT = 0;
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2200); }
+
+// ---------------------------------------------------------------- start
+(async () => {
+  try { await DB.open(); const st = await DB.get("state"); if (st && st.lists && st.lists.length) S = st; } catch (e) { toast("Storage is not available — nothing will be saved"); }
+  if (!S.lists.length) { const l = newList(); S.lists.push(l); S.current = l.id; }
+  if (!L()) S.current = S.lists[0].id;
+  render();
+})();
+</script>
+</body>
+</html>
